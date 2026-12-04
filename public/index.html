@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CircleFTP Ultra-Fast Full Scanner</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      padding: 16px 22px;
+      overflow-x: hidden;
+    }
+    .container {
+      width: 100%;
+      max-width: 1560px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 100%;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.35rem; font-weight: 700; color: var(--accent); }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      background: rgba(34, 197, 94, 0.15);
+      color: var(--success);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      max-width: 520px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .badge.running {
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--warn);
+      border-color: rgba(245, 158, 11, 0.3);
+    }
+    .badge.paused {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--danger);
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+      animation: pulse 1.2s infinite;
+    }
+    .badge.paused .dot { animation: none; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    button {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    button:hover:not(:disabled) { opacity: 0.9; }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-pause { background: var(--warn); color: #0f172a; }
+    .btn-resume { background: var(--success); color: #0f172a; }
+
+    .progress-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 14px;
+    }
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 0.9rem;
+    }
+    .progress-bar-bg {
+      width: 100%;
+      height: 12px;
+      background: #090d16;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--success));
+      transition: width 0.4s ease;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 850px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+    }
+    .stat-label { font-size: 0.8rem; color: var(--muted); }
+    .stat-value { font-size: 1.35rem; font-weight: 700; margin-top: 2px; }
+
+    /* Full viewport height usage for bottom panels */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr 1.25fr;
+      gap: 16px;
+      flex: 1;
+      min-height: 540px;
+    }
+    @media (max-width: 1050px) { .grid-3 { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 520px;
+    }
+    .panel h2 {
+      font-size: 0.88rem;
+      margin-bottom: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .legend {
+      display: flex;
+      gap: 10px;
+      font-size: 0.72rem;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 4px; }
+    .list-box {
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-right: 4px;
+    }
+    .list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background: rgba(15, 23, 42, 0.72);
+      border-radius: 8px;
+      font-size: 0.85rem;
+      border-left: 3px solid transparent;
+    }
+    .srv-done { border-left-color: var(--success); }
+    .srv-scanning { border-left-color: var(--warn); background: rgba(245, 158, 11, 0.08); }
+    .srv-pending { border-left-color: #475569; opacity: 0.78; }
+    .srv-error { border-left-color: var(--danger); }
+
+    .srv-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .status-pill {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+    .pill-done { background: rgba(34, 197, 94, 0.18); color: var(--success); }
+    .pill-scanning { background: rgba(245, 158, 11, 0.2); color: var(--warn); }
+    .pill-pending { background: rgba(148, 163, 184, 0.15); color: var(--muted); }
+    .pill-error { background: rgba(239, 68, 68, 0.18); color: var(--danger); }
+
+    .new-file-item {
+      flex-direction: column;
+      align-items: flex-start;
+      border-left: 3px solid var(--success);
+    }
+    .new-file-meta {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    .terminal {
+      background: #090d16;
+      border-radius: 8px;
+      padding: 12px;
+      font-family: 'Cascadia Code', 'Fira Code', monospace;
+      font-size: 0.8rem;
+      overflow-y: auto;
+      flex: 1;
+      color: #cbd5e1;
+    }
+    .log-line { margin-bottom: 4px; word-break: break-all; }
+    .log-time { color: #64748b; margin-right: 8px; }
+    .log-ok { color: var(--success); }
+    .log-info { color: var(--accent); }
+    .log-warn { color: var(--warn); }
+    .log-err { color: var(--danger); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>CircleFTP Ultra-Fast Full Scanner & Instant Sync</h1>
+        <p style="color: var(--muted); font-size: 0.84rem;">280x Parallel Concurrency + Smart Folder Timestamp Caching • Auto-Scan Every 1 Hour</p>
+      </div>
+      <div class="controls">
+        <span id="statusBadge" class="badge"><span class="dot"></span> <span id="statusText">Idle</span></span>
+        <button id="pauseResumeBtn" class="btn-pause" onclick="togglePauseResume()" disabled>⏸ Pause</button>
+        <button id="scrapeBtn" onclick="triggerScrape()">Scan Now</button>
+      </div>
+    </header>
+
+    <div class="progress-card">
+      <div class="progress-header">
+        <span id="progressLabel">Overall Progress: 0 / 19 Servers Completed (0%)</span>
+        <span id="folderQueueLabel" style="color: var(--accent); font-weight: 600;">Folders Checked: 0 (Instant Cache: 0) | Pending: 0</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progressBar"></div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-label">Total Library Media</div>
+        <div class="stat-value" id="totalMedia" style="color: var(--accent);">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">New Files Found (Last Scan)</div>
+        <div class="stat-value" id="lastNewCount" style="color: var(--success);">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Last Scan Time</div>
+        <div class="stat-value" id="lastScanTime" style="font-size: 0.9rem; padding-top: 6px;">Never</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Last GitHub Push</div>
+        <div class="stat-value" id="lastSync" style="font-size: 0.9rem; padding-top: 6px;">Never</div>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="panel">
+        <h2>
+          <span>Storage Nodes (19)</span>
+          <div class="legend">
+            <span style="color: var(--success);">● Done</span>
+            <span style="color: var(--warn);">● Active</span>
+            <span style="color: var(--muted);">● Left</span>
+          </div>
+        </h2>
+        <div class="list-box" id="serverList"></div>
+      </div>
+      <div class="panel">
+        <h2>
+          <span>Last Scan New Files</span>
+          <span id="newBadgeCount" style="color: var(--success); font-size: 0.8rem;">0 New</span>
+        </h2>
+        <div class="list-box" id="newFilesList">
+          <div style="color: var(--muted); font-size: 0.85rem;">No new files recorded yet.</div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Live Scraper & Git Logs</h2>
+        <div class="terminal" id="logTerminal"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const logTerminal = document.getElementById('logTerminal');
+    const serverListEl = document.getElementById('serverList');
+    const newFilesListEl = document.getElementById('newFilesList');
+    const scrapeBtn = document.getElementById('scrapeBtn');
+    const pauseResumeBtn = document.getElementById('pauseResumeBtn');
+    let currentlyPaused = false;
+
+    function appendLog(msg, type = 'info') {
+      const div = document.createElement('div');
+      div.className = 'log-line';
+      const time = new Date().toLocaleTimeString();
+      div.innerHTML = `<span class="log-time">[${time}]</span><span class="log-${type}">${msg}</span>`;
+      logTerminal.appendChild(div);
+      logTerminal.scrollTop = logTerminal.scrollHeight;
+    }
+
+    async function togglePauseResume() {
+      pauseResumeBtn.disabled = true;
+      if (currentlyPaused) {
+        await fetch('/api/resume', { method: 'POST' });
+      } else {
+        await fetch('/api/pause', { method: 'POST' });
+      }
+      await fetchStatus();
+    }
+
+    async function fetchStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+
+        currentlyPaused = Boolean(data.isPaused);
+        const totalSrv = data.totalServers || 19;
+        const doneSrv = data.completedServers || 0;
+        const pct = Math.round((doneSrv / totalSrv) * 100);
+
+        document.getElementById('totalMedia').textContent = data.totalMedia;
+        document.getElementById('lastNewCount').textContent = `${data.lastNewFilesCount || 0} Files`;
+        document.getElementById('newBadgeCount').textContent = `${data.lastNewFilesCount || 0} New`;
+        document.getElementById('lastScanTime').textContent = data.lastScanTime || 'Never';
+        document.getElementById('lastSync').textContent = data.lastSync || 'Never';
+
+        document.getElementById('progressLabel').textContent =
+          `Overall Progress: ${doneSrv} / ${totalSrv} Servers Completed (${pct}%)`;
+        document.getElementById('folderQueueLabel').textContent =
+          `Folders Checked: ${data.foldersScanned || 0} (Instant Cache: ${data.foldersSkippedUnchanged || 0}) | Pending: ${data.foldersPending || 0}`;
+        document.getElementById('progressBar').style.width = `${pct}%`;
+
+        const badge = document.getElementById('statusBadge');
+        const statusText = document.getElementById('statusText');
+
+        if (data.isRunning) {
+          scrapeBtn.disabled = true;
+          pauseResumeBtn.disabled = false;
+          if (data.isPaused) {
+            badge.classList.remove('running');
+            badge.classList.add('paused');
+            statusText.textContent = 'Paused';
+            pauseResumeBtn.textContent = '▶ Resume';
+            pauseResumeBtn.className = 'btn-resume';
+          } else {
+            badge.classList.remove('paused');
+            badge.classList.add('running');
+            statusText.textContent = `Scanning: ${data.currentServer}`;
+            pauseResumeBtn.textContent = '⏸ Pause';
+            pauseResumeBtn.className = 'btn-pause';
+          }
+        } else {
+          badge.classList.remove('running', 'paused');
+          statusText.textContent = 'Auto-Hourly Active';
+          scrapeBtn.disabled = false;
+          pauseResumeBtn.disabled = true;
+          pauseResumeBtn.textContent = '⏸ Pause';
+          pauseResumeBtn.className = 'btn-pause';
+        }
+
+        // Render all 19 storage nodes with clear Done / Scanning / Pending status indicators
+        const servers = data.servers || Object.keys(data.serverCounts || {});
+        const counts = data.serverCounts || {};
+        const statuses = data.serverStatuses || {};
+
+        serverListEl.innerHTML = '';
+        servers.forEach(srv => {
+          const st = statuses[srv] || 'pending';
+          const count = counts[srv] || 0;
+          const shortName = srv.replace('http://', '');
+
+          let pillHtml = '<span class="status-pill pill-pending">⏳ Pending</span>';
+          let rowClass = 'srv-pending';
+
+          if (st === 'done') {
+            pillHtml = '<span class="status-pill pill-done">✓ Done</span>';
+            rowClass = 'srv-done';
+          } else if (st === 'scanning') {
+            pillHtml = '<span class="status-pill pill-scanning">⚡ Scanning</span>';
+            rowClass = 'srv-scanning';
+          } else if (st === 'error') {
+            pillHtml = '<span class="status-pill pill-error">✕ Error</span>';
+            rowClass = 'srv-error';
+          }
+
+          const row = document.createElement('div');
+          row.className = `list-item ${rowClass}`;
+          row.innerHTML = `
+            <div class="srv-left">
+              ${pillHtml}
+              <span style="font-weight: 600;">${shortName}</span>
+            </div>
+            <strong>${count.toLocaleString()} files</strong>
+          `;
+          serverListEl.appendChild(row);
+        });
+
+        const newFiles = data.lastNewFilesList || [];
+        if (newFiles.length > 0) {
+          newFilesListEl.innerHTML = '';
+          newFiles.forEach(item => {
+            const row = document.createElement('div');
+            row.className = 'list-item new-file-item';
+            row.innerHTML = `
+              <strong style="color: var(--text); word-break: break-word;">${item.fileName}</strong>
+              <span class="new-file-meta">${item.type.toUpperCase()} • ${item.server}</span>
+            `;
+            newFilesListEl.appendChild(row);
+          });
+        } else {
+          newFilesListEl.innerHTML = '<div style="color: var(--muted); font-size: 0.85rem;">Last scan found 0 new files.</div>';
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function triggerScrape() {
+      scrapeBtn.disabled = true;
+      await fetch('/scrape-now');
+      fetchStatus();
+    }
+
+    const evtSource = new EventSource('/api/logs');
+    evtSource.onmessage = (event) => {
+      const payload = JSON.parse(event.data);
+      appendLog(payload.message, payload.type || 'info');
+      fetchStatus();
+    };
+
+    fetchStatus();
+    setInterval(fetchStatus, 2000);
+  </script>
+</body>
+</html>

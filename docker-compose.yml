@@ -1,0 +1,13 @@
+services:
+  circleftp-addon:
+    build: .
+    container_name: circleftp-addon
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - TMDB_API_KEY=${TMDB_API_KEY}
+      - GITHUB_TOKEN=${GITHUB_TOKEN}
+      - GITHUB_REPO=${GITHUB_REPO}
+    volumes:
+      - ./data:/app/data
