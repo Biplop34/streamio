@@ -229,6 +229,16 @@ app.get('/meta/:type/:id.json', (req, res) => {
   });
 });
 
+// Helper: চিহ্ন ও স্পেস বাদ দিয়ে শুধু মূল অক্ষর ও সংখ্যা বের করার ফাংশন
+function normalizeTitle(str) {
+  return (str || '')
+    .toLowerCase()
+    .replace(/['’]/g, '')           // অ্যাপোস্ট্রফি বাদ দেবে (যেমন: It's -> its)
+    .replace(/[^a-z0-9]+/g, ' ')    // হাইফেন, কোলন, ডট সব স্পেস বানাবে (Spider-Man -> spider man)
+    .replace(/\s+/g, ' ')           // অতিরিক্ত স্পেস কমাবে
+    .trim();
+}
+
 app.get('/stream/:type/:id.json', async (req, res) => {
   const { type, id } = req.params;
   let matches = [];
@@ -241,17 +251,24 @@ app.get('/stream/:type/:id.json', async (req, res) => {
       const tmdbRes = await axios.get(`https://api.themoviedb.org/3/find/${imdbId}?api_key=${TMDB_API_KEY}&external_source=imdb_id`);
       const info = (tmdbRes.data.movie_results?.[0]) || (tmdbRes.data.tv_results?.[0]);
       if (info) {
-        const cleanName = (info.title || info.name || '').toLowerCase().trim();
+        const cleanTarget = normalizeTitle(info.title || info.name);
+        const origTarget = normalizeTitle(info.original_title || info.original_name);
         const releaseDate = info.release_date || info.first_air_date || '';
         const tmdbYear = releaseDate ? parseInt(releaseDate.split('-')[0], 10) : null;
 
         matches = library.filter(m => {
           if (m.type !== type) return false;
-          const itemTitle = m.title.toLowerCase().trim();
-          // Exact title match instead of loose substring match
-          if (itemTitle !== cleanName) return false;
-          // Verify release year if both exist (allow +-1 year tolerance)
-          if (tmdbYear && m.year && Math.abs(m.year - tmdbYear) > 1) return false;
+          const itemTitle = normalizeTitle(m.title);
+          const itemFile = normalizeTitle(m.fileName);
+
+          // নরমালাইজড টাইটেল বা ফাইলের নামের শুরুতে মূল নাম মিলেছে কি না চেক
+          const isExactMatch = (itemTitle === cleanTarget) || (origTarget && itemTitle === origTarget);
+          const isFilePrefixMatch = itemFile.startsWith(cleanTarget + ' ') || itemFile === cleanTarget;
+
+          if (!isExactMatch && !isFilePrefixMatch) return false;
+
+          // সাল চেক (২ বছরের পার্থক্য পর্যন্ত অনুমোদিত, যাতে আগাম রিলিজ মিস না হয়)
+          if (tmdbYear && m.year && Math.abs(m.year - tmdbYear) > 2) return false;
 
           if (type === 'series' && seasonStr && epStr) {
             return m.season === parseInt(seasonStr, 10) && m.episode === parseInt(epStr, 10);
