@@ -241,14 +241,22 @@ app.get('/stream/:type/:id.json', async (req, res) => {
       const tmdbRes = await axios.get(`https://api.themoviedb.org/3/find/${imdbId}?api_key=${TMDB_API_KEY}&external_source=imdb_id`);
       const info = (tmdbRes.data.movie_results?.[0]) || (tmdbRes.data.tv_results?.[0]);
       if (info) {
-        const cleanName = (info.title || info.name || '').toLowerCase();
+        const cleanName = (info.title || info.name || '').toLowerCase().trim();
+        const releaseDate = info.release_date || info.first_air_date || '';
+        const tmdbYear = releaseDate ? parseInt(releaseDate.split('-')[0], 10) : null;
+
         matches = library.filter(m => {
-          const titleMatch = m.title.toLowerCase().includes(cleanName) || cleanName.includes(m.title.toLowerCase());
-          if (!titleMatch) return false;
+          if (m.type !== type) return false;
+          const itemTitle = m.title.toLowerCase().trim();
+          // Exact title match instead of loose substring match
+          if (itemTitle !== cleanName) return false;
+          // Verify release year if both exist (allow +-1 year tolerance)
+          if (tmdbYear && m.year && Math.abs(m.year - tmdbYear) > 1) return false;
+
           if (type === 'series' && seasonStr && epStr) {
             return m.season === parseInt(seasonStr, 10) && m.episode === parseInt(epStr, 10);
           }
-          return m.type === type;
+          return true;
         });
       }
     } catch (_) {}
