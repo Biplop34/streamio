@@ -1,5 +1,18 @@
 {
-  "lastScanTime": "12/4/2026, 1:50:17 PM",
-  "lastNewFilesCount": 0,
-  "lastNewFilesList": []
+  "lastScanTime": "12/6/2026, 3:41:02 PM",
+  "lastNewFilesCount": 2,
+  "lastNewFilesList": [
+    {
+      "title": "Video Tutorial.",
+      "fileName": "Video Tutorial.avi",
+      "type": "movie",
+      "server": ""
+    },
+    {
+      "title": "Video Tutorial.",
+      "fileName": "Video Tutorial.avi",
+      "type": "movie",
+      "server": ""
+    }
+  ]
 }
