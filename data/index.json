@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-12-06T15:41:02.173Z",
-  "totalItems": 318477,
-  "newItemsAdded": 2,
+  "updatedAt": "2026-12-06T19:39:40.754Z",
+  "totalItems": 311576,
+  "newItemsAdded": 40096,
   "chunks": [
     "library_part_1.json",
     "library_part_2.json",
@@ -23,7 +23,6 @@
     "library_part_18.json",
     "library_part_19.json",
     "library_part_20.json",
-    "library_part_21.json",
-    "library_part_22.json"
+    "library_part_21.json"
   ]
 }
